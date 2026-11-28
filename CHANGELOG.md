@@ -1,3 +1,10 @@
+## [1.10.1](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.0...v1.10.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* report a missing tracker.gg userscript quickly ([72ac199](https://github.com/PalmiizKittinan/bf6-stats/commit/72ac19914269a883fe132951319f3728ffd8f159))
+
 # [1.10.0](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.9.0...v1.10.0) (2026-11-28)
 
 

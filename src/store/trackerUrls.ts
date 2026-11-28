@@ -9,7 +9,10 @@
 const TRACKER_ORIGIN = "https://tracker.gg";
 const STORAGE_KEY = "bf6-tracker-urls";
 const MESSAGE_TYPE = "bf6-tracker-import";
-const HANDOFF_TIMEOUT_MS = 60_000;
+// The userscript says hello as soon as it starts; without one it is not running
+const HELLO_TIMEOUT_MS = 10_000;
+// After the hello: time for api.tracker.gg to answer
+const DATA_TIMEOUT_MS = 30_000;
 
 export interface PinnedTrackerUrl {
   url: string;
@@ -67,6 +70,8 @@ export function notePinnedImport(url: string, name: string): PinnedTrackerUrl[] 
 interface HandoffMessage {
   type: typeof MESSAGE_TYPE;
   nonce: string;
+  // "loading": the userscript started and is calling api.tracker.gg
+  status?: "loading";
   data?: unknown;
   error?: string;
 }
@@ -74,8 +79,12 @@ interface HandoffMessage {
 let cancelPending: (() => void) | null = null;
 
 // Opens the profile in a new tab and resolves with the JSON the userscript sends
-// back. Must be called from a click handler (popup blockers).
-export function requestTrackerData(url: string): Promise<unknown> {
+// back. Must be called from a click handler (popup blockers). `onProgress`
+// reports what the import is waiting for.
+export function requestTrackerData(
+  url: string,
+  onProgress?: (text: string) => void
+): Promise<unknown> {
   cancelPending?.();
   const nonce =
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -90,31 +99,52 @@ export function requestTrackerData(url: string): Promise<unknown> {
   }
 
   return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
     const done = () => {
       window.removeEventListener("message", onMessage);
       clearTimeout(timer);
+      clearInterval(closedPoll);
       cancelPending = null;
+    };
+    const fail = (text: string) => {
+      done();
+      reject(new Error(text));
     };
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== TRACKER_ORIGIN) return;
       const msg = e.data as HandoffMessage | null;
       if (!msg || msg.type !== MESSAGE_TYPE || msg.nonce !== nonce) return;
+      if (msg.status === "loading") {
+        onProgress?.("Userscript connected. Loading the profile from tracker.gg…");
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => fail("tracker.gg did not answer in time. Reload the tracker.gg tab, or paste the JSON instead."),
+          DATA_TIMEOUT_MS
+        );
+        return;
+      }
       done();
       if (msg.error) reject(new Error(`tracker.gg: ${msg.error}`));
       else resolve(msg.data);
     };
-    const timer = setTimeout(() => {
-      done();
-      reject(
-        new Error(
-          "No data came back from the tracker.gg tab. Check that the BF6 Stats userscript is installed and enabled, or paste the JSON instead."
-        )
-      );
-    }, HANDOFF_TIMEOUT_MS);
-    cancelPending = () => {
-      done();
-      reject(new Error("Import cancelled."));
-    };
+    timer = setTimeout(
+      () =>
+        fail(
+          "The userscript did not respond. Check that it is installed and enabled in Tampermonkey (Chrome/Edge: turn on \"Allow User Scripts\" for Tampermonkey in the extension details), then try again. Or paste the JSON instead."
+        ),
+      HELLO_TIMEOUT_MS
+    );
+    // Closed by the user, or tracker.gg cut the link between the tabs
+    // (then the handle reports closed right away)
+    const closedPoll = setInterval(() => {
+      if (tab.closed) {
+        fail(
+          "Lost the link to the tracker.gg tab before any data arrived. If the userscript copied the JSON, use \"Paste JSON instead\"."
+        );
+      }
+    }, 500);
+    cancelPending = () => fail("Import cancelled.");
+    onProgress?.("Waiting for the userscript in the tracker.gg tab…");
     window.addEventListener("message", onMessage);
   });
 }
