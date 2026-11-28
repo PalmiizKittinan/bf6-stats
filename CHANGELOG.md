@@ -1,3 +1,10 @@
+# [1.10.0](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.9.0...v1.10.0) (2026-11-28)
+
+
+### Features
+
+* import stats from a tracker.gg profile ([7e8db0c](https://github.com/PalmiizKittinan/bf6-stats/commit/7e8db0cf9a92960c9d31209ed01b83a883535f75))
+
 # [1.9.0](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.8.3...v1.9.0) (2026-10-30)
 
 
