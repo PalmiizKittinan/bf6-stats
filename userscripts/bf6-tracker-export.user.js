@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BF6 Stats — tracker.gg export
 // @namespace    bf6-stats
-// @version      1.0.0
+// @version      1.1.0
 // @description  On a tracker.gg Battlefield 6 profile, loads the profile JSON from your own browser session and sends it to BF6 Stats (Import by URL), or copies it for pasting.
 // @match        https://tracker.gg/bf6/profile/*
 // @grant        GM_setClipboard
@@ -125,6 +125,8 @@
     loadedId = ref.id;
     lastJson = null;
     status(`Loading ${ref.id}…`);
+    // Tell BF6 Stats the script is running (it gives up quickly without this)
+    sendToApp({ status: "loading" });
     try {
       const json = await loadProfile(ref);
       lastJson = json;
