@@ -4,22 +4,23 @@ import { useEffect, useState } from "react";
 import { useCSSFramework } from "./CSSFrameworkProvider";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import {
-  cancelTrackerRequest,
   loadTrackerUrls,
   normalizeTrackerUrl,
   notePinnedImport,
+  parseCopiedJson,
   persistTrackerUrls,
-  requestTrackerData,
+  trackerApiUrl,
   type PinnedTrackerUrl,
 } from "@/store/trackerUrls";
 
 type Message = { kind: "ok" | "error" | "info"; text: string } | null;
 
-// Last path segment that is the profile id, for labelling an unnamed pin
+// Profile id from a normalized URL, for labelling an unnamed pin
 const urlLabel = (url: string) => url.split("/").slice(-2, -1)[0] ?? url;
 
-// Import stats from a tracker.gg profile: by URL (needs the userscript in
-// userscripts/bf6-tracker-export.user.js) or by pasting / uploading the JSON.
+// Import stats from a tracker.gg profile. The app cannot call api.tracker.gg
+// (no CORS, bot protection): "Import" opens the profile JSON in a new tab, the
+// user copies it, and "Paste & Import" reads it from the clipboard.
 // Shared by the Bootstrap and Tailwind stats pages.
 export default function TrackerImport() {
   const { framework } = useCSSFramework();
@@ -29,44 +30,80 @@ export default function TrackerImport() {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [pins, setPins] = useState<PinnedTrackerUrl[]>([]);
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const [showPaste, setShowPaste] = useState(false);
   const [pasted, setPasted] = useState("");
+  // Profile URL whose JSON tab was opened last (to name its pin after import)
+  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setPins(loadTrackerUrls());
-    return () => cancelTrackerRequest();
   }, []);
 
   const normalized = normalizeTrackerUrl(url);
   const isPinned = !!normalized && pins.some((p) => p.url === normalized);
 
-  const applyJson = (json: unknown, sourceUrl?: string) => {
-    const stats = importTrackerStats(json);
-    if (sourceUrl) setPins(notePinnedImport(sourceUrl, stats.userName));
-    setMessage({
-      kind: "ok",
-      text: `Imported ${stats.userName}: ${stats.kills.toLocaleString()} kills, ${stats.matchesPlayed.toLocaleString()} matches.`,
-    });
-  };
-
-  const importUrl = async (target: string) => {
+  const openJsonTab = (target: string) => {
     const clean = normalizeTrackerUrl(target);
-    if (!clean) {
-      setMessage({ kind: "error", text: "Enter a tracker.gg BF6 profile URL, e.g. https://tracker.gg/bf6/profile/3001638327/overview" });
+    const api = trackerApiUrl(target);
+    if (!clean || !api) {
+      setMessage({
+        kind: "error",
+        text: "Enter a tracker.gg BF6 profile URL, e.g. https://tracker.gg/bf6/profile/3001638327/overview",
+      });
       return;
     }
     setUrl(clean);
-    setBusy(true);
+    setPendingUrl(clean);
+    window.open(api, "_blank", "noopener");
+    setMessage({
+      kind: "info",
+      text: "In the new tab press Ctrl+A then Ctrl+C, come back here and press 📋 Paste & Import.",
+    });
+  };
+
+  const importText = (text: string) => {
     try {
-      const json = await requestTrackerData(clean, (text) => setMessage({ kind: "info", text }));
-      applyJson(json, clean);
+      const stats = importTrackerStats(parseCopiedJson(text));
+      const pinUrl = pendingUrl ?? pins.find((p) => p.url.includes(`/${stats.id}/`))?.url;
+      if (pinUrl) setPins(notePinnedImport(pinUrl, stats.userName));
+      setPendingUrl(null);
+      setPasted("");
+      setShowPaste(false);
+      setMessage({
+        kind: "ok",
+        text: `Imported ${stats.userName}: ${stats.kills.toLocaleString()} kills, ${stats.matchesPlayed.toLocaleString()} matches.`,
+      });
     } catch (err) {
-      setMessage({ kind: "error", text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
+      setMessage({
+        kind: "error",
+        text:
+          err instanceof SyntaxError
+            ? "The copied text is not the tracker.gg JSON. Copy the whole page of the JSON tab (Ctrl+A, Ctrl+C) and try again."
+            : err instanceof Error
+              ? err.message
+              : String(err),
+      });
     }
+  };
+
+  const pasteAndImport = async () => {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      setShowPaste(true);
+      setMessage({
+        kind: "error",
+        text: "The browser did not allow reading the clipboard. Paste with Ctrl+V in the box below instead.",
+      });
+      return;
+    }
+    if (!text.trim()) {
+      setMessage({ kind: "error", text: "The clipboard is empty. Copy the JSON tab first (Ctrl+A, Ctrl+C)." });
+      return;
+    }
+    importText(text);
   };
 
   const togglePin = () => {
@@ -84,19 +121,6 @@ export default function TrackerImport() {
     persistTrackerUrls(next);
   };
 
-  const importText = (text: string) => {
-    try {
-      applyJson(JSON.parse(text));
-      setPasted("");
-      setShowPaste(false);
-    } catch (err) {
-      setMessage({
-        kind: "error",
-        text: err instanceof SyntaxError ? "That is not valid JSON." : err instanceof Error ? err.message : String(err),
-      });
-    }
-  };
-
   const cls = {
     card: tw ? "tw-glass-card tw-glass-static p-4 mb-4" : "stats-card p-3 mb-4",
     input: tw ? "tw-input flex-1 min-w-0" : "form-control form-control-sm flex-1 min-w-0",
@@ -104,7 +128,6 @@ export default function TrackerImport() {
     primary: tw ? "tw-btn tw-btn-primary" : "btn btn-sm btn-info",
     chip: tw ? "tw-btn" : "btn btn-sm btn-outline-secondary",
   };
-  const muted = { color: "var(--bf6-text-muted)" };
   const messageColor = {
     ok: "var(--bf6-success, #22c55e)",
     error: "var(--bf6-error, #ef4444)",
@@ -123,14 +146,7 @@ export default function TrackerImport() {
     <div className={`${cls.card} w-full text-start`}>
       <div className="flex items-center justify-between mb-2">
         <strong style={{ color: "var(--bf6-text-strong)" }}>📥 Import from tracker.gg</strong>
-        <button
-          className={cls.btn}
-          onClick={() => {
-            cancelTrackerRequest();
-            setOpen(false);
-          }}
-          aria-label="Close tracker.gg import"
-        >
+        <button className={cls.btn} onClick={() => setOpen(false)} aria-label="Close tracker.gg import">
           ✕
         </button>
       </div>
@@ -139,7 +155,7 @@ export default function TrackerImport() {
         className="flex flex-wrap gap-2 items-center"
         onSubmit={(e) => {
           e.preventDefault();
-          importUrl(url);
+          openJsonTab(url);
         }}
       >
         <input
@@ -148,7 +164,6 @@ export default function TrackerImport() {
           placeholder="https://tracker.gg/bf6/profile/3001638327/overview"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          disabled={busy}
           aria-label="tracker.gg profile URL"
         />
         <button
@@ -160,27 +175,19 @@ export default function TrackerImport() {
         >
           {isPinned ? "⭐" : "📌"}
         </button>
-        {busy ? (
-          <button type="button" className={cls.btn} onClick={cancelTrackerRequest}>
-            Cancel
-          </button>
-        ) : (
-          <button type="submit" className={cls.primary} disabled={!url.trim()}>
-            Import
-          </button>
-        )}
+        <button type="submit" className={pendingUrl ? cls.btn : cls.primary} disabled={!url.trim()}>
+          Import
+        </button>
+        <button type="button" className={pendingUrl ? cls.primary : cls.btn} onClick={pasteAndImport}>
+          📋 Paste &amp; Import
+        </button>
       </form>
 
       {pins.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-3">
           {pins.map((p) => (
             <span key={p.url} className="inline-flex items-center gap-1">
-              <button
-                className={cls.chip}
-                onClick={() => importUrl(p.url)}
-                disabled={busy}
-                title={p.url}
-              >
+              <button className={cls.chip} onClick={() => openJsonTab(p.url)} title={p.url}>
                 📌 {p.name ?? urlLabel(p.url)}
               </button>
               <button
@@ -202,16 +209,15 @@ export default function TrackerImport() {
         </div>
       )}
 
-      <div className="mt-2 text-xs small" style={muted}>
-        Import by URL opens the profile in a new tab and needs the BF6 Stats userscript
-        (<code>userscripts/bf6-tracker-export.user.js</code>).{" "}
+      <div className="mt-2 text-xs small" style={{ color: "var(--bf6-text-muted)" }}>
+        Import opens the profile JSON on api.tracker.gg in a new tab.{" "}
         <button
           type="button"
           className="bg-transparent border-0 p-0 underline"
           style={{ color: "var(--bf6-accent)" }}
           onClick={() => setShowPaste((v) => !v)}
         >
-          {showPaste ? "Hide JSON paste" : "Paste JSON instead"}
+          {showPaste ? "Hide paste box" : "Paste or upload manually"}
         </button>
       </div>
 

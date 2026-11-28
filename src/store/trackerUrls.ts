@@ -1,18 +1,12 @@
-// tracker.gg import: profile URL parsing, pinned URLs (localStorage) and the
-// hand-off with the userscript (userscripts/bf6-tracker-export.user.js).
+// tracker.gg import: profile / API URL parsing and pinned URLs (localStorage).
 //
-// The app cannot call api.tracker.gg itself (no CORS, bot protection), so it
-// opens the profile page in a new tab with `#bf6import_<hex app origin>_<nonce>`.
-// The userscript running in that tab loads the profile JSON from the user's own
-// session and sends it back with `window.opener.postMessage`, then closes the tab.
+// The app cannot call api.tracker.gg itself (no CORS, bot protection). Import
+// opens the profile's API URL in a new tab; the user copies the JSON there and
+// comes back to "Paste & Import".
 
 const TRACKER_ORIGIN = "https://tracker.gg";
+const API_BASE = "https://api.tracker.gg/api/v2/bf6/standard/profile";
 const STORAGE_KEY = "bf6-tracker-urls";
-const MESSAGE_TYPE = "bf6-tracker-import";
-// The userscript says hello as soon as it starts; without one it is not running
-const HELLO_TIMEOUT_MS = 10_000;
-// After the hello: time for api.tracker.gg to answer
-const DATA_TIMEOUT_MS = 30_000;
 
 export interface PinnedTrackerUrl {
   url: string;
@@ -21,23 +15,56 @@ export interface PinnedTrackerUrl {
   importedAt?: number;
 }
 
-// Platform segments tracker.gg may put before the id in a profile URL
+// Platform segments tracker.gg may put before the id
 const PLATFORM_SEGMENTS = new Set(["ign", "origin", "ea", "steam", "xbl", "psn"]);
 
-// Any tracker.gg BF6 profile URL -> "https://tracker.gg/bf6/profile/[platform/]id/overview",
-// or null when it is not one
-export function normalizeTrackerUrl(input: string): string | null {
+interface ProfileRef {
+  platform?: string;
+  id: string;
+}
+
+// tracker.gg profile page or api.tracker.gg profile URL -> platform + id
+function parseTrackerUrl(input: string): ProfileRef | null {
   let u: URL;
   try {
     u = new URL(input.trim().replace(/^(?!https?:\/\/)/, "https://"));
   } catch {
     return null;
   }
-  if (u.hostname !== "tracker.gg" && u.hostname !== "www.tracker.gg") return null;
-  const parts = u.pathname.split("/").filter(Boolean);
-  if (parts[0] !== "bf6" || parts[1] !== "profile" || !parts[2]) return null;
-  const idParts = PLATFORM_SEGMENTS.has(parts[2]) && parts[3] ? parts.slice(2, 4) : [parts[2]];
-  return `${TRACKER_ORIGIN}/bf6/profile/${idParts.map(encodeURIComponent).join("/")}/overview`;
+  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  let rest: string[];
+  if (u.hostname === "tracker.gg" || u.hostname === "www.tracker.gg") {
+    // /bf6/profile/[platform/]id/...
+    if (parts[0] !== "bf6" || parts[1] !== "profile") return null;
+    rest = parts.slice(2);
+  } else if (u.hostname === "api.tracker.gg") {
+    // /api/v2/bf6/standard/profile/platform/id
+    if (parts.slice(0, 5).join("/") !== "api/v2/bf6/standard/profile") return null;
+    rest = parts.slice(5);
+  } else {
+    return null;
+  }
+  if (!rest[0]) return null;
+  return PLATFORM_SEGMENTS.has(rest[0]) && rest[1]
+    ? { platform: rest[0], id: rest[1] }
+    : { id: rest[0] };
+}
+
+// Any tracker.gg BF6 profile or API URL -> "https://tracker.gg/bf6/profile/[platform/]id/overview",
+// or null when it is not one
+export function normalizeTrackerUrl(input: string): string | null {
+  const ref = parseTrackerUrl(input);
+  if (!ref) return null;
+  const path = [ref.platform, ref.id].filter((p): p is string => !!p && p !== "ign");
+  return `${TRACKER_ORIGIN}/bf6/profile/${path.map(encodeURIComponent).join("/")}/overview`;
+}
+
+// Profile JSON URL for a tracker.gg profile (the request tracker.gg's own page makes)
+export function trackerApiUrl(input: string): string | null {
+  const ref = parseTrackerUrl(input);
+  if (!ref) return null;
+  const platform = !ref.platform || ref.platform === "ign" ? "ign" : ref.platform === "ea" ? "origin" : ref.platform;
+  return `${API_BASE}/${platform}/${encodeURIComponent(ref.id)}`;
 }
 
 export function loadTrackerUrls(): PinnedTrackerUrl[] {
@@ -67,90 +94,11 @@ export function notePinnedImport(url: string, name: string): PinnedTrackerUrl[] 
   return list;
 }
 
-interface HandoffMessage {
-  type: typeof MESSAGE_TYPE;
-  nonce: string;
-  // "loading": the userscript started and is calling api.tracker.gg
-  status?: "loading";
-  data?: unknown;
-  error?: string;
-}
-
-let cancelPending: (() => void) | null = null;
-
-// Opens the profile in a new tab and resolves with the JSON the userscript sends
-// back. Must be called from a click handler (popup blockers). `onProgress`
-// reports what the import is waiting for.
-export function requestTrackerData(
-  url: string,
-  onProgress?: (text: string) => void
-): Promise<unknown> {
-  cancelPending?.();
-  const nonce =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : String(Math.random()).slice(2);
-  // Only [A-Za-z0-9_-] in the hash: tracker.gg's router runs it through
-  // querySelector, and "=", "%" or "|" make that throw and stop the page loading
-  const origin = Array.from(new TextEncoder().encode(window.location.origin), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
-  const tab = window.open(`${url}#bf6import_${origin}_${nonce.replace(/[^\w-]/g, "")}`, "_blank");
-  if (!tab) {
-    return Promise.reject(new Error("The browser blocked the new tab. Allow pop-ups for this site and try again."));
-  }
-
-  return new Promise((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout>;
-    const done = () => {
-      window.removeEventListener("message", onMessage);
-      clearTimeout(timer);
-      clearInterval(closedPoll);
-      cancelPending = null;
-    };
-    const fail = (text: string) => {
-      done();
-      reject(new Error(text));
-    };
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== TRACKER_ORIGIN) return;
-      const msg = e.data as HandoffMessage | null;
-      if (!msg || msg.type !== MESSAGE_TYPE || msg.nonce !== nonce) return;
-      if (msg.status === "loading") {
-        onProgress?.("Userscript connected. Loading the profile from tracker.gg…");
-        clearTimeout(timer);
-        timer = setTimeout(
-          () => fail("tracker.gg did not answer in time. Reload the tracker.gg tab, or paste the JSON instead."),
-          DATA_TIMEOUT_MS
-        );
-        return;
-      }
-      done();
-      if (msg.error) reject(new Error(`tracker.gg: ${msg.error}`));
-      else resolve(msg.data);
-    };
-    timer = setTimeout(
-      () =>
-        fail(
-          "The userscript did not respond. Check that it is installed and enabled in Tampermonkey (Chrome/Edge: turn on \"Allow User Scripts\" for Tampermonkey in the extension details), then try again. Or paste the JSON instead."
-        ),
-      HELLO_TIMEOUT_MS
-    );
-    // Closed by the user, or tracker.gg cut the link between the tabs
-    // (then the handle reports closed right away)
-    const closedPoll = setInterval(() => {
-      if (tab.closed) {
-        fail(
-          "Lost the link to the tracker.gg tab before any data arrived. If the userscript copied the JSON, use \"Paste JSON instead\"."
-        );
-      }
-    }, 500);
-    cancelPending = () => fail("Import cancelled.");
-    onProgress?.("Waiting for the userscript in the tracker.gg tab…");
-    window.addEventListener("message", onMessage);
-  });
-}
-
-export function cancelTrackerRequest() {
-  cancelPending?.();
+// Parses copied JSON, ignoring text around it (e.g. Chrome's "Pretty-print"
+// label when the whole JSON viewer page is selected)
+export function parseCopiedJson(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end < start) throw new SyntaxError("No JSON object found");
+  return JSON.parse(text.slice(start, end + 1));
 }
