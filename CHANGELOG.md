@@ -1,3 +1,10 @@
+## [1.10.2](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.1...v1.10.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* keep tracker.gg loading when opened for an import ([ae029e1](https://github.com/PalmiizKittinan/bf6-stats/commit/ae029e11c46960a3da5eabb3d742336ba792c4ef))
+
 ## [1.10.1](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.0...v1.10.1) (2026-11-28)
 
 
