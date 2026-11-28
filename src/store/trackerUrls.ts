@@ -2,7 +2,7 @@
 // hand-off with the userscript (userscripts/bf6-tracker-export.user.js).
 //
 // The app cannot call api.tracker.gg itself (no CORS, bot protection), so it
-// opens the profile page in a new tab with `#bf6import=<app origin>|<nonce>`.
+// opens the profile page in a new tab with `#bf6import_<hex app origin>_<nonce>`.
 // The userscript running in that tab loads the profile JSON from the user's own
 // session and sends it back with `window.opener.postMessage`, then closes the tab.
 
@@ -90,10 +90,12 @@ export function requestTrackerData(
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
       : String(Math.random()).slice(2);
-  const tab = window.open(
-    `${url}#bf6import=${encodeURIComponent(window.location.origin)}|${nonce}`,
-    "_blank"
-  );
+  // Only [A-Za-z0-9_-] in the hash: tracker.gg's router runs it through
+  // querySelector, and "=", "%" or "|" make that throw and stop the page loading
+  const origin = Array.from(new TextEncoder().encode(window.location.origin), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+  const tab = window.open(`${url}#bf6import_${origin}_${nonce.replace(/[^\w-]/g, "")}`, "_blank");
   if (!tab) {
     return Promise.reject(new Error("The browser blocked the new tab. Allow pop-ups for this site and try again."));
   }

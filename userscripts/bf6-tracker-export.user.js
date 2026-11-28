@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BF6 Stats — tracker.gg export
 // @namespace    bf6-stats
-// @version      1.1.0
+// @version      1.2.0
 // @description  On a tracker.gg Battlefield 6 profile, loads the profile JSON from your own browser session and sends it to BF6 Stats (Import by URL), or copies it for pasting.
 // @match        https://tracker.gg/bf6/profile/*
 // @grant        GM_setClipboard
@@ -16,14 +16,18 @@
   const MESSAGE_TYPE = "bf6-tracker-import";
   const PLATFORMS = new Set(["ign", "origin", "ea", "steam", "xbl", "psn"]);
 
-  // Read the hand-off before the site's router rewrites the URL:
-  // #bf6import=<app origin>|<nonce>, added by BF6 Stats when it opens this tab
+  // Read the hand-off before the site's router sees it:
+  // #bf6import_<hex app origin>_<nonce>, added by BF6 Stats when it opens this tab
   const handoff = (() => {
-    const m = location.hash.match(/bf6import=([^&]+)/);
+    const m = location.hash.match(/^#bf6import_((?:[0-9a-f]{2})+)_([\w-]+)$/);
     if (!m) return null;
-    const [origin, nonce] = decodeURIComponent(m[1]).split("|");
-    return /^https?:\/\/[^/]+$/.test(origin || "") && nonce ? { origin, nonce } : null;
+    const origin = m[1].replace(/../g, (h) => String.fromCharCode(parseInt(h, 16)));
+    return /^https?:\/\/[^/]+$/.test(origin) ? { origin, nonce: m[2] } : null;
   })();
+  // Remove it so tracker.gg routes the page as usual
+  if (location.hash.startsWith("#bf6import")) {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
 
   // /bf6/profile/<id>/... or /bf6/profile/<platform>/<id>/...
   function profileRef() {
@@ -63,8 +67,15 @@
       "border:1px solid #374151;border-radius:12px;padding:10px 12px;font:13px/1.4 system-ui,sans-serif;" +
       "box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:320px";
     const title = document.createElement("div");
-    title.textContent = "BF6 Stats export";
+    title.textContent = "BF6 Stats export v1.2.0";
     title.style.cssText = "font-weight:700;margin-bottom:4px";
+    // Diagnostics for Import by URL: was the tab opened by BF6 Stats, and is
+    // the link back to it still there?
+    const diag = document.createElement("div");
+    diag.style.cssText = "font-size:11px;color:#9ca3af;margin-bottom:4px";
+    diag.textContent =
+      `hand-off: ${handoff ? handoff.origin : "none"} · opener: ${getOpener() ? "connected" : "missing"}`;
+    title.after(diag);
     statusEl = document.createElement("div");
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:6px;margin-top:8px";
@@ -110,11 +121,24 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  function getOpener() {
+    try {
+      return W.opener || window.opener || null;
+    } catch {
+      return null;
+    }
+  }
+
   function sendToApp(payload) {
-    const opener = W.opener;
+    const opener = getOpener();
     if (!handoff || !opener) return false;
-    opener.postMessage({ type: MESSAGE_TYPE, nonce: handoff.nonce, ...payload }, handoff.origin);
-    return true;
+    try {
+      opener.postMessage({ type: MESSAGE_TYPE, nonce: handoff.nonce, ...payload }, handoff.origin);
+      return true;
+    } catch (err) {
+      console.warn("[BF6 Stats] postMessage failed", err);
+      return false;
+    }
   }
 
   let loadedId = null;
