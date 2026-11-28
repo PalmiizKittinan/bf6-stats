@@ -59,9 +59,9 @@ export default function TrackerImport() {
     }
     setUrl(clean);
     setBusy(true);
-    setMessage({ kind: "info", text: "Waiting for the tracker.gg tab…" });
     try {
-      applyJson(await requestTrackerData(clean), clean);
+      const json = await requestTrackerData(clean, (text) => setMessage({ kind: "info", text }));
+      applyJson(json, clean);
     } catch (err) {
       setMessage({ kind: "error", text: err instanceof Error ? err.message : String(err) });
     } finally {
