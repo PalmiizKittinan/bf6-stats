@@ -86,7 +86,7 @@ bf6-stats/
 │
 ├── public/                         # Static assets
 ├── userscripts/
-│   └── bf6-tracker-export.user.js  # Tampermonkey/Violentmonkey script: loads tracker.gg profile JSON in the user's own session, sends it to the app (Import by URL) or copies it
+│   └── bf6-tracker-export.user.js  # Optional Tampermonkey/Violentmonkey helper: Copy/Download the tracker.gg profile JSON on a profile page
 │
 └── src/
     ├── app/
@@ -122,7 +122,7 @@ bf6-stats/
     │   ├── perSeason.ts            # Data helpers for the per-season carousels
     │   ├── useSlideHeight.ts       # Hook: height of the active carousel slide (dynamic carousel height)
     │   ├── useAccountChoices.ts    # Hook: account picker choices (platform + kills) for the navbar
-    │   ├── TrackerImport.tsx       # /stats "📥 tracker.gg" panel: import by URL (pinned URLs) or by pasting/uploading JSON (both frameworks)
+    │   ├── TrackerImport.tsx       # /stats "📥 tracker.gg" panel: pinned profile URLs, Import (opens the JSON tab) + 📋 Paste & Import, manual paste/upload (both frameworks)
     │   ├── ThemeProvider.tsx       # Context provider for theme (dark/light/system) using useSyncExternalStore
     │   ├── ThemeToggle.tsx         # Bootstrap theme toggle buttons
     │   ├── Dashboard.tsx           # Legacy single-page dashboard (unused by routing)
@@ -143,7 +143,7 @@ bf6-stats/
     │   ├── usePlayerStore.ts       # Zustand store: search state, stats/profile/multiple data, fetching, timeout, stats cache, last-fetch snapshots
     │   ├── savedNames.ts           # Saved player names (localStorage) + auto-load flag, shared by both navbars and SearchProvider
     │   ├── trackerImport.ts        # trackerToStats(): tracker.gg profile JSON -> BF6Stats
-    │   └── trackerUrls.ts          # tracker.gg URL normalizing, pinned URLs (localStorage), tab hand-off with the userscript
+    │   └── trackerUrls.ts          # tracker.gg page/API URL parsing, pinned URLs (localStorage), parseCopiedJson()
     │
     └── types/
         └── bf6.ts                  # TypeScript interfaces for all API response types
@@ -246,8 +246,9 @@ GET https://api.gametools.network/bf6/stats/?...&playerid={personaId}&nucleus_id
 
 Some accounts are missing from GameTools (name search and `/stats?name=` both miss). `/stats` can import a tracker.gg profile instead.
 
-- `api.tracker.gg` blocks non-browser clients and has no CORS for this site — **never call it from the app or try to get around the block**. Data only comes from the user's own browser session via the userscript, or from JSON the user pastes.
-- Import by URL: `requestTrackerData()` opens the profile with `#bf6import_<hex app origin>_<nonce>` (only `[A-Za-z0-9_-]`: tracker.gg's router passes the hash to `querySelector`, and characters like `=`, `%`, `|` stop the page from loading); the userscript reads it at `document-start`, removes it with `history.replaceState`, fetches `https://api.tracker.gg/api/v2/bf6/standard/profile/{ign|origin|…}/{id}` and first sends `{ type: "bf6-tracker-import", nonce, status: "loading" }`, then answers with `window.opener.postMessage({ type: "bf6-tracker-import", nonce, data | error }, origin)`. The app only accepts messages from `https://tracker.gg` with the matching nonce. It fails after 10 s without the `loading` hello (userscript not running), 30 s after it without data, or as soon as the tab handle reports `closed`. If the opener link is cut, the userscript copies the JSON instead.
+- `api.tracker.gg` blocks non-browser clients and has no CORS for this site — **never call it from the app or try to get around the block**. Data only comes from JSON the user copies in their own browser.
+- Flow: the user enters a profile URL (tracker.gg page or `api.tracker.gg` link, normalized by `normalizeTrackerUrl()`). **Import** opens `trackerApiUrl()` (`https://api.tracker.gg/api/v2/bf6/standard/profile/{ign|origin|…}/{id}`) in a new tab; the user copies the page (Ctrl+A, Ctrl+C) and presses **📋 Paste & Import**, which reads `navigator.clipboard.readText()`. If clipboard access is refused, a paste box / `.json` upload is shown. `parseCopiedJson()` ignores text around the JSON (Chrome's "Pretty-print" label).
+- A tab hand-off with the userscript (`window.opener.postMessage`) was tried and dropped: on tracker.gg the userscript often does not run, and a hash in the URL broke the page's router. The userscript in `userscripts/` is now only an optional Copy/Download helper.
 - `importTrackerStats()` maps the JSON with `trackerToStats()`, shows it in `/stats` and saves it as the player's snapshot (so a failing Refresh falls back to it). `profile` is cleared (no tracker.gg equivalent). Fields tracker.gg lacks (XP, human %, spot assists, seasons, …) are 0 / empty.
 - Pinned URLs: localStorage `bf6-tracker-urls` (`{ url, name?, importedAt? }`).
 
