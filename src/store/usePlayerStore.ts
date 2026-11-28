@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { BF6Stats, BF6Profile } from "@/types/bf6";
 import { loadSavedNames } from "./savedNames";
+import { trackerToStats } from "./trackerImport";
 
 const STATS_API = "https://api.gametools.network/bf6/stats/";
 const PROFILE_API = "https://api.gametools.network/bf6/profile/";
@@ -193,6 +194,10 @@ interface PlayerStore {
 
   // Show a player's last fetched profile + stats without calling the API
   restoreSnapshot: (name: string) => boolean;
+
+  // Show stats from a tracker.gg profile response (also saved as the player's
+  // snapshot). Throws when the JSON is not a tracker.gg profile. Returns the stats.
+  importTrackerStats: (json: unknown) => BF6Stats;
 
   // Multiple state (/multiple page): ids from the player search, stats fetched per player
   // One entry per resolved player name (comma separated in the search box)
@@ -731,6 +736,39 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       statsWarning: null,
     });
     return true;
+  },
+
+  importTrackerStats: (json) => {
+    const stats = trackerToStats(json);
+    const name = stats.userName;
+    statsController?.abort();
+    profileController?.abort();
+    get().dismissChoices();
+    const syncedAt = Date.now();
+    updateSnapshot(name, {
+      platform: stats.platform,
+      stats,
+      statsSyncedAt: syncedAt,
+      statsSeparation: false,
+    });
+    set({
+      searchInput: name,
+      playerName: name,
+      platform: stats.platform,
+      separation: false,
+      stats,
+      statsSyncedAt: syncedAt,
+      statsError: null,
+      statsWarning: null,
+      statsLoading: false,
+      // The profile endpoint has no tracker.gg equivalent
+      profile: null,
+      profileSyncedAt: null,
+      profileError: null,
+      profileWarning: null,
+      profileLoading: false,
+    });
+    return stats;
   },
 
   // Multiple

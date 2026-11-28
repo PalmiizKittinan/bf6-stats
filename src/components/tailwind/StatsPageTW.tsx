@@ -12,6 +12,7 @@ import VehiclesTable from "@/components/VehiclesTable";
 import MapsTable from "@/components/MapsTable";
 import GadgetsTable from "@/components/GadgetsTable";
 import PerSeasonCarouselTW from "./PerSeasonCarouselTW";
+import TrackerImport from "@/components/TrackerImport";
 import { BF6Stats } from "@/types/bf6";
 import { SectionTitle, StatGrid, MiniStat, EmptyState, LoadingState, RefreshingBar, ErrorState, WarningBar } from "./TailwindShared";
 
@@ -38,16 +39,19 @@ export default function StatsPageTW() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
-      {playerName && !statsLoading && (
-        <div className="flex justify-end items-center gap-3 mb-4">
-          {statsSyncedAt && (
+      {!statsLoading && (
+        <div className="flex flex-wrap justify-end items-center gap-3 mb-4">
+          {playerName && statsSyncedAt && (
             <span className="text-xs" style={{ color: "var(--bf6-text-muted)" }}>
               Last Synced : {formatSyncedAt(statsSyncedAt)}
             </span>
           )}
-          <button className="tw-btn" onClick={handleRefresh}>
-            🔄 Refresh
-          </button>
+          {playerName && (
+            <button className="tw-btn" onClick={handleRefresh}>
+              🔄 Refresh
+            </button>
+          )}
+          <TrackerImport />
         </div>
       )}
 

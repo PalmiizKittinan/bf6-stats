@@ -14,6 +14,7 @@ import GameModesTable from "@/components/GameModesTable";
 import GadgetsTable from "@/components/GadgetsTable";
 import PerSeasonCarousel from "@/components/PerSeasonCarousel";
 import StatsPageTW from "@/components/tailwind/StatsPageTW";
+import TrackerImport from "@/components/TrackerImport";
 import { BF6Stats } from "@/types/bf6";
 
 export default function StatsPage() {
@@ -46,19 +47,22 @@ function StatsPageBootstrap() {
 
   return (
     <div className="container py-4">
-      {playerName && !statsLoading && (
-        <div className="d-flex justify-content-end align-items-center gap-3 mb-3">
-          {statsSyncedAt && (
+      {!statsLoading && (
+        <div className="d-flex flex-wrap justify-content-end align-items-center gap-3 mb-3">
+          {playerName && statsSyncedAt && (
             <small className="text-muted">
               Last Synced : {formatSyncedAt(statsSyncedAt)}
             </small>
           )}
-          <button
-            className="btn btn-sm btn-outline-info"
-            onClick={handleRefresh}
-          >
-            🔄 Refresh
-          </button>
+          {playerName && (
+            <button
+              className="btn btn-sm btn-outline-info"
+              onClick={handleRefresh}
+            >
+              🔄 Refresh
+            </button>
+          )}
+          <TrackerImport />
         </div>
       )}
 
