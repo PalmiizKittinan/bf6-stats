@@ -122,6 +122,7 @@ bf6-stats/
     │   ├── perSeason.ts            # Data helpers for the per-season carousels
     │   ├── useSlideHeight.ts       # Hook: height of the active carousel slide (dynamic carousel height)
     │   ├── useAccountChoices.ts    # Hook: account picker choices (platform + kills) for the navbar
+    │   ├── TrackerView.tsx         # /import-tracker: all imported tracker.gg data (reads only useTrackerStore)
     │   ├── TrackerImport.tsx       # /import-tracker page panel: pinned profile URLs, Import (opens the JSON tab) + 📋 Paste & Import, manual paste/upload (both frameworks)
     │   ├── ThemeProvider.tsx       # Context provider for theme (dark/light/system) using useSyncExternalStore
     │   ├── ThemeToggle.tsx         # Bootstrap theme toggle buttons
@@ -142,6 +143,7 @@ bf6-stats/
     ├── store/
     │   ├── usePlayerStore.ts       # Zustand store: search state, stats/profile/multiple data, fetching, timeout, stats cache, last-fetch snapshots
     │   ├── savedNames.ts           # Saved player names (localStorage) + auto-load flag, shared by both navbars and SearchProvider
+    │   ├── useTrackerStore.ts      # Zustand store for /import-tracker: imported stats + extras, per-player localStorage cache (`bf6-tracker-cache:{name}`, no TTL)
     │   ├── trackerImport.ts        # trackerToStats(): tracker.gg profile JSON -> BF6Stats
     │   └── trackerUrls.ts          # tracker.gg page/API URL parsing, pinned URLs (localStorage), parseCopiedJson()
     │
@@ -206,7 +208,7 @@ bf6-stats/
 | `/profile`  | `profile/page.tsx` | Player profile page (default landing) |
 | `/stats`    | `stats/page.tsx`   | Full stats dashboard |
 | `/multiple` | `multiple/page.tsx` | Compare several players stat by stat |
-| `/import-tracker` | `import-tracker/page.tsx` | tracker.gg import panel (`TrackerImport`); stays on the page after an import, with links to `/stats` and `/profile` |
+| `/import-tracker` | `import-tracker/page.tsx` | own page for tracker.gg data: import panel (`TrackerImport`) + everything imported (`TrackerView`: header with rank, stat cards, damage, classes, modes, weapons, vehicles, gadgets, maps, all overview stats). Independent of `/profile` and `/stats` |
 | `/_not-found` | (auto)       | 404 page |
 
 Navigation between pages is handled by `next/link` in the `Navbar` component. Tab state is URL-based (not in React state).
@@ -250,7 +252,7 @@ Some accounts are missing from GameTools (name search and `/stats?name=` both mi
 - `api.tracker.gg` blocks non-browser clients and has no CORS for this site — **never call it from the app or try to get around the block**. Data only comes from JSON the user copies in their own browser.
 - Flow (on the `/import-tracker` tab): the user enters a profile URL (tracker.gg page or `api.tracker.gg` link, normalized by `normalizeTrackerUrl()`). **Import** opens `trackerApiUrl()` (`https://api.tracker.gg/api/v2/bf6/standard/profile/{ign|origin|…}/{id}`) in a new tab; the user copies the page (Ctrl+A, Ctrl+C) and presses **📋 Paste & Import**, which reads `navigator.clipboard.readText()`. If clipboard access is refused, a paste box / `.json` upload is shown. `parseCopiedJson()` ignores text around the JSON (Chrome's "Pretty-print" label).
 - A tab hand-off with the userscript (`window.opener.postMessage`) was tried and dropped: on tracker.gg the userscript often does not run, and a hash in the URL broke the page's router. The userscript in `userscripts/` is now only an optional Copy/Download helper.
-- `importTrackerStats()` maps the JSON with `trackerToStats()`, shows it in `/stats` and saves it as the player's snapshot (so a failing Refresh falls back to it). `profile` is built from the same JSON by `trackerToProfile()` (rank level + name, the stats tracker.gg has; badges, dog tags and competitive ranks are 0 / empty). Fields tracker.gg lacks (XP, human %, spot assists, seasons, …) are 0 / empty.
+- `useTrackerStore.importJson()` maps the JSON with `trackerToStats()` (+ `trackerToExtras()`: every overview stat grouped by category), shows it on `/import-tracker` and caches it per player. tracker.gg data **never** goes into `usePlayerStore`, `/profile` or `/stats`. Fields tracker.gg lacks (XP, human %, spot assists, seasons, …) are 0 / empty.
 - Pinned URLs: localStorage `bf6-tracker-urls` (`{ url, name?, importedAt? }`).
 
 ### Query Parameters
@@ -329,7 +331,7 @@ Additional state:
 - **React Context** (`ThemeProvider`) for global theme state using `useSyncExternalStore`
 - **React Context** (`CSSFrameworkProvider`) for Bootstrap/Tailwind selection, persisted to localStorage
 - **React Context** (`SearchProvider`) — thin wrapper delegating to Zustand store
-- **`localStorage`** for theme persistence (`bf6-theme`), CSS framework persistence (`bf6-css-framework`), saved player names (`bf6-saved-names`), the stats cache (`bf6-stats-cache:{platform}:{name}:{separation}`, 7-day TTL), last-fetch snapshots (`bf6-last-fetch:{name}` + index `bf6-last-fetch-index`, no TTL, newest 10 kept plus every saved name), and pinned tracker.gg URLs (`bf6-tracker-urls`)
+- **`localStorage`** for theme persistence (`bf6-theme`), CSS framework persistence (`bf6-css-framework`), saved player names (`bf6-saved-names`), the stats cache (`bf6-stats-cache:{platform}:{name}:{separation}`, 7-day TTL), last-fetch snapshots (`bf6-last-fetch:{name}` + index `bf6-last-fetch-index`, no TTL, newest 10 kept plus every saved name), pinned tracker.gg URLs (`bf6-tracker-urls`), and tracker.gg import cache (`bf6-tracker-cache:{name}`)
 
 Key behaviors:
 - **Search-on-click**: Data is only fetched when user clicks Search or selects a saved name — no auto-fetch on page load
