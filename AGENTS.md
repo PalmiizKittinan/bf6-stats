@@ -208,7 +208,7 @@ bf6-stats/
 | `/profile`  | `profile/page.tsx` | Player profile page (default landing) |
 | `/stats`    | `stats/page.tsx`   | Full stats dashboard |
 | `/multiple` | `multiple/page.tsx` | Compare several players stat by stat |
-| `/import-tracker` | `import-tracker/page.tsx` | own page for tracker.gg data: import panel (`TrackerImport`) + everything imported (`TrackerView`: header with rank, stat cards, damage, classes, modes, weapons, vehicles, gadgets, maps, all overview stats). Independent of `/profile` and `/stats` |
+| `/import-tracker` | `import-tracker/page.tsx` | own page for tracker.gg data: import panel (`TrackerImport`) + everything imported (`TrackerView`, two sub tabs: **Normal** = header with rank, stat cards, damage, classes, modes, weapons, vehicles, gadgets, maps; **Tracker.gg** = every overview stat as emoji stat cards grouped by category). Independent of `/profile` and `/stats` |
 | `/_not-found` | (auto)       | 404 page |
 
 Navigation between pages is handled by `next/link` in the `Navbar` component. Tab state is URL-based (not in React state).
