@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { BF6Stats, BF6Profile } from "@/types/bf6";
 import { loadSavedNames } from "./savedNames";
-import { trackerToStats } from "./trackerImport";
+import { trackerToProfile, trackerToStats } from "./trackerImport";
 
 const STATS_API = "https://api.gametools.network/bf6/stats/";
 const PROFILE_API = "https://api.gametools.network/bf6/profile/";
@@ -740,6 +740,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   importTrackerStats: (json) => {
     const stats = trackerToStats(json);
+    const profile = trackerToProfile(json);
     const name = stats.userName;
     statsController?.abort();
     profileController?.abort();
@@ -750,6 +751,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       stats,
       statsSyncedAt: syncedAt,
       statsSeparation: false,
+      profile,
+      profileSyncedAt: syncedAt,
     });
     set({
       searchInput: name,
@@ -761,9 +764,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       statsError: null,
       statsWarning: null,
       statsLoading: false,
-      // The profile endpoint has no tracker.gg equivalent
-      profile: null,
-      profileSyncedAt: null,
+      // Profile page built from the same JSON (partial: see trackerToProfile)
+      profile,
+      profileSyncedAt: syncedAt,
       profileError: null,
       profileWarning: null,
       profileLoading: false,

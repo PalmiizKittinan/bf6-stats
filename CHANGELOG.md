@@ -1,3 +1,10 @@
+## [1.10.5](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.4...v1.10.5) (2026-11-29)
+
+
+### Bug Fixes
+
+* move tracker.gg import to /import-tracker tab with rank and profile data ([da2f234](https://github.com/PalmiizKittinan/bf6-stats/commit/da2f234f5493f6c234e47f15d406bd5bdf65ee8a))
+
 ## [1.10.4](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.3...v1.10.4) (2026-11-29)
 
 

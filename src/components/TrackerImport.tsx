@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useCSSFramework } from "./CSSFrameworkProvider";
-import { formatSyncedAt, readSnapshot, usePlayerStore } from "@/store/usePlayerStore";
+import { readSnapshot, usePlayerStore } from "@/store/usePlayerStore";
 import {
   loadTrackerUrls,
   normalizeTrackerUrl,
@@ -28,7 +29,7 @@ export default function TrackerImport() {
   const importTrackerStats = usePlayerStore((s) => s.importTrackerStats);
   const restoreSnapshot = usePlayerStore((s) => s.restoreSnapshot);
 
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [pins, setPins] = useState<PinnedTrackerUrl[]>([]);
   const [message, setMessage] = useState<Message>(null);
@@ -71,10 +72,7 @@ export default function TrackerImport() {
       setPendingUrl(null);
       setPasted("");
       setShowPaste(false);
-      setMessage({
-        kind: "ok",
-        text: `Imported ${stats.userName}: ${stats.kills.toLocaleString()} kills, ${stats.matchesPlayed.toLocaleString()} matches.`,
-      });
+      router.push("/stats");
     } catch (err) {
       setMessage({
         kind: "error",
@@ -117,11 +115,7 @@ export default function TrackerImport() {
 
   const showCached = (p: PinnedTrackerUrl) => {
     if (!p.name || !restoreSnapshot(p.name)) return;
-    const at = cachedFor(p)?.statsSyncedAt;
-    setMessage({
-      kind: "ok",
-      text: `Showing cached ${p.name}${at ? ` from ${formatSyncedAt(at)}` : ""}. Press 🔄 to import fresh data.`,
-    });
+    router.push("/stats");
   };
 
   const togglePin = () => {
@@ -152,21 +146,10 @@ export default function TrackerImport() {
     info: "var(--bf6-text-muted)",
   };
 
-  if (!open) {
-    return (
-      <button className={cls.btn} onClick={() => setOpen(true)} title="Import stats from a tracker.gg profile">
-        📥 tracker.gg
-      </button>
-    );
-  }
-
   return (
     <div className={`${cls.card} w-full text-start`}>
-      <div className="flex items-center justify-between mb-2">
+      <div className="mb-2">
         <strong style={{ color: "var(--bf6-text-strong)" }}>📥 Import from tracker.gg</strong>
-        <button className={cls.btn} onClick={() => setOpen(false)} aria-label="Close tracker.gg import">
-          ✕
-        </button>
       </div>
 
       <form
