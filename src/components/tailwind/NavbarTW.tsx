@@ -91,6 +91,7 @@ export default function NavbarTW() {
     { href: "/profile", label: "Profile", icon: "👤", active: pathname === "/profile" || pathname === "/" },
     { href: "/stats", label: "Stats", icon: "📊", active: pathname === "/stats" },
     { href: "/multiple", label: "Multiple", icon: "📈", active: pathname === "/multiple" },
+    { href: "/import-tracker", label: "Tracker", icon: "📥", active: pathname === "/import-tracker" },
   ];
 
   return (

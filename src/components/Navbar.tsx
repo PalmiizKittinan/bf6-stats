@@ -124,6 +124,14 @@ export default function Navbar() {
           >
             📈 Multiple
           </Link>
+          <Link
+            href="/import-tracker"
+            className={`btn btn-sm ${
+              pathname === "/import-tracker" ? "btn-outline-danger" : "btn-outline-secondary"
+            }`}
+          >
+            📥 Tracker
+          </Link>
 
           <div
             className="vr d-none d-lg-block mx-2"

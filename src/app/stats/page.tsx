@@ -14,7 +14,6 @@ import GameModesTable from "@/components/GameModesTable";
 import GadgetsTable from "@/components/GadgetsTable";
 import PerSeasonCarousel from "@/components/PerSeasonCarousel";
 import StatsPageTW from "@/components/tailwind/StatsPageTW";
-import TrackerImport from "@/components/TrackerImport";
 import { BF6Stats } from "@/types/bf6";
 
 export default function StatsPage() {
@@ -62,7 +61,6 @@ function StatsPageBootstrap() {
               🔄 Refresh
             </button>
           )}
-          <TrackerImport />
         </div>
       )}
 

@@ -12,7 +12,6 @@ import VehiclesTable from "@/components/VehiclesTable";
 import MapsTable from "@/components/MapsTable";
 import GadgetsTable from "@/components/GadgetsTable";
 import PerSeasonCarouselTW from "./PerSeasonCarouselTW";
-import TrackerImport from "@/components/TrackerImport";
 import { BF6Stats } from "@/types/bf6";
 import { SectionTitle, StatGrid, MiniStat, EmptyState, LoadingState, RefreshingBar, ErrorState, WarningBar } from "./TailwindShared";
 
@@ -51,7 +50,6 @@ export default function StatsPageTW() {
               🔄 Refresh
             </button>
           )}
-          <TrackerImport />
         </div>
       )}
 

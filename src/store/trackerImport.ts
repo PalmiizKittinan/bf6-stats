@@ -1,9 +1,11 @@
 import type {
+  BF6Profile,
   BF6Stats,
   ClassDetail,
   GadgetDetail,
   GameModeDetail,
   MapDetail,
+  ProfileStat,
   VehicleDetail,
   WeaponDetail,
 } from "@/types/bf6";
@@ -16,6 +18,7 @@ import type {
 
 interface TrackerStat {
   value: number | null;
+  metadata?: { imageUrl?: string | null; rankName?: string | null };
 }
 
 interface TrackerSegment {
@@ -82,6 +85,63 @@ function unwrap(json: unknown): TrackerProfile {
     );
   }
   return data;
+}
+
+// Career level + rank name (e.g. 116 / "SECOND LIEUTENANT II") from the overview
+function playerRank(overview: TrackerSegment): BF6Stats["playerRank"] {
+  const r = overview.stats.careerPlayerRank;
+  if (!r || typeof r.value !== "number" || r.value <= 0) return undefined;
+  return { level: r.value, name: r.metadata?.rankName ?? "", image: r.metadata?.imageUrl ?? "" };
+}
+
+// tracker.gg overview stat -> GameTools profile stat name (only those with an equivalent)
+const PROFILE_STAT_MAP: Record<string, string> = {
+  score: "score_total",
+  kills: "Kills_Total",
+  deaths: "deaths_total",
+  matchesPlayed: "matches_level",
+  matchesWon: "wins_level",
+  matchesLost: "losses_level",
+  assists: "Assist_Total",
+  damageDealt: "Dmg_Dealt_Total",
+  headshotKills: "kills_Headshots_Total",
+  playerKills: "human_kills_total",
+  multiKills: "Kills_Multi_Total",
+  objectivesCaptured: "Obj_Captured_Total",
+  objectiveTime: "Obj_Time_Total",
+  revives: "Revives_Teammates_Total",
+  healthRestored: "Dmg_Healed_Total",
+  repairs: "Veh_RepairedHP_Total",
+  vehiclesDestroyed: "Destroyed_Veh_Total",
+  spots: "Spotted_Enemies_Total",
+  shotsFired: "sfw_wp_temp",
+  shotsHit: "shw_wp_temp",
+};
+
+// Builds the /profile data from the same tracker.gg JSON. Stats tracker.gg lacks
+// are left out (the page shows "-"); badges, dog tags and competitive ranks are
+// not in the response
+export function trackerToProfile(json: unknown): BF6Profile {
+  const overview = unwrap(json).segments.find((s) => s.type === "overview");
+  if (!overview) throw new Error("The tracker.gg response has no overview segment.");
+  const stats: ProfileStat[] = [];
+  for (const [from, name] of Object.entries(PROFILE_STAT_MAP)) {
+    const value = overview.stats[from]?.value;
+    if (typeof value === "number" && Number.isFinite(value)) stats.push({ name, value });
+  }
+  const rank = overview.stats.careerPlayerRank;
+  const image = rank?.metadata?.imageUrl ?? "";
+  return {
+    playerProfiles: [
+      {
+        stats,
+        playerCard: { rank: rank?.value ?? 0, badges: 0, rankImage: { small: image, large: image } },
+        totalDogTags: { intValue: 0 },
+        competitiveRanks: [],
+        rankName: rank?.metadata?.rankName ?? "",
+      },
+    ],
+  };
 }
 
 export function trackerToStats(json: unknown): BF6Stats {
@@ -355,6 +415,7 @@ export function trackerToStats(json: unknown): BF6Stats {
       inRound: { armed: 0, captured: 0, neutralized: 0, defused: 0, destroyed: 0 },
     },
     XP: [],
+    playerRank: playerRank(overview),
     bestClass: bestClass?.className ?? "",
     hasResults: true,
     platform: PLATFORMS[info.platformSlug ?? ""] ?? info.platformSlug ?? "ea",
