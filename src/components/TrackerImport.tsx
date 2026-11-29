@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useCSSFramework } from "./CSSFrameworkProvider";
-import { formatSyncedAt, readSnapshot, usePlayerStore } from "@/store/usePlayerStore";
+import { formatSyncedAt } from "@/store/usePlayerStore";
+import { readTrackerCache, useTrackerStore } from "@/store/useTrackerStore";
 import {
   loadTrackerUrls,
   normalizeTrackerUrl,
@@ -14,8 +14,7 @@ import {
   type PinnedTrackerUrl,
 } from "@/store/trackerUrls";
 
-// `links`: show shortcuts to the pages that now hold the imported data
-type Message = { kind: "ok" | "error" | "info"; text: string; links?: boolean } | null;
+type Message = { kind: "ok" | "error" | "info"; text: string } | null;
 
 // Profile id from a normalized URL, for labelling an unnamed pin
 const urlLabel = (url: string) => url.split("/").slice(-2, -1)[0] ?? url;
@@ -27,8 +26,8 @@ const urlLabel = (url: string) => url.split("/").slice(-2, -1)[0] ?? url;
 export default function TrackerImport() {
   const { framework } = useCSSFramework();
   const tw = framework === "tailwind";
-  const importTrackerStats = usePlayerStore((s) => s.importTrackerStats);
-  const restoreSnapshot = usePlayerStore((s) => s.restoreSnapshot);
+  const importJson = useTrackerStore((s) => s.importJson);
+  const showCachedStats = useTrackerStore((s) => s.showCached);
 
   const [url, setUrl] = useState("");
   const [pins, setPins] = useState<PinnedTrackerUrl[]>([]);
@@ -66,7 +65,7 @@ export default function TrackerImport() {
 
   const importText = (text: string) => {
     try {
-      const stats = importTrackerStats(parseCopiedJson(text));
+      const stats = importJson(parseCopiedJson(text));
       const pinUrl = pendingUrl ?? pins.find((p) => p.url.includes(`/${stats.id}/`))?.url;
       if (pinUrl) setPins(notePinnedImport(pinUrl, stats.userName));
       setPendingUrl(null);
@@ -74,7 +73,6 @@ export default function TrackerImport() {
       setShowPaste(false);
       setMessage({
         kind: "ok",
-        links: true,
         text: `Imported ${stats.userName} (Level ${stats.playerRank?.level ?? "-"}): ${stats.kills.toLocaleString()} kills, ${stats.matchesPlayed.toLocaleString()} matches.`,
       });
     } catch (err) {
@@ -109,20 +107,19 @@ export default function TrackerImport() {
     importText(text);
   };
 
-  // Last imported data is kept as the player's snapshot; a pin with a snapshot
-  // for the same profile id loads from it with no tab / paste needed
+  // Each import is cached per player; a pin whose cache has the same profile id
+  // loads from it with no tab / paste needed
   const cachedFor = (p: PinnedTrackerUrl) => {
     if (!p.name) return null;
-    const snap = readSnapshot(p.name);
-    return snap?.stats && p.url.includes(`/${snap.stats.id}/`) ? snap : null;
+    const cached = readTrackerCache(p.name);
+    return cached && p.url.includes(`/${cached.stats.id}/`) ? cached : null;
   };
 
   const showCached = (p: PinnedTrackerUrl) => {
-    if (!p.name || !restoreSnapshot(p.name)) return;
-    const at = cachedFor(p)?.statsSyncedAt;
+    if (!p.name || !showCachedStats(p.name)) return;
+    const at = cachedFor(p)?.savedAt;
     setMessage({
       kind: "ok",
-      links: true,
       text: `Loaded cached ${p.name}${at ? ` from ${formatSyncedAt(at)}` : ""}. Press 🔄 to import fresh data.`,
     });
   };
@@ -250,16 +247,6 @@ export default function TrackerImport() {
       {message && (
         <div className="mt-2 text-sm small" style={{ color: messageColor[message.kind] }} role="status">
           {message.text}
-          {message.links && (
-            <span className="ms-2 ml-2 inline-flex gap-2">
-              <Link href="/stats" style={{ color: "var(--bf6-accent)" }}>
-                View Stats →
-              </Link>
-              <Link href="/profile" style={{ color: "var(--bf6-accent)" }}>
-                View Profile →
-              </Link>
-            </span>
-          )}
         </div>
       )}
 
