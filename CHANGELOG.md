@@ -1,3 +1,10 @@
+## [1.10.4](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.3...v1.10.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* load pinned tracker.gg imports from cache and add rate limit hint ([06802c4](https://github.com/PalmiizKittinan/bf6-stats/commit/06802c48379c32ea4c11a4d9d44588295c8a3ece))
+
 ## [1.10.3](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.2...v1.10.3) (2026-11-28)
 
 
