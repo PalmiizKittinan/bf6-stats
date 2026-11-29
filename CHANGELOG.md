@@ -1,3 +1,10 @@
+## [1.10.6](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.5...v1.10.6) (2026-11-29)
+
+
+### Bug Fixes
+
+* stay on /import-tracker after import and link to stats and profile ([d2705a3](https://github.com/PalmiizKittinan/bf6-stats/commit/d2705a3ea3f34a0b09829df00b452cfd8ce139b2))
+
 ## [1.10.5](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.4...v1.10.5) (2026-11-29)
 
 
