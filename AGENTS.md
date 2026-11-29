@@ -206,7 +206,7 @@ bf6-stats/
 | `/profile`  | `profile/page.tsx` | Player profile page (default landing) |
 | `/stats`    | `stats/page.tsx`   | Full stats dashboard |
 | `/multiple` | `multiple/page.tsx` | Compare several players stat by stat |
-| `/import-tracker` | `import-tracker/page.tsx` | tracker.gg import panel (`TrackerImport`); after an import or a cached pin it goes to `/stats` |
+| `/import-tracker` | `import-tracker/page.tsx` | tracker.gg import panel (`TrackerImport`); stays on the page after an import, with links to `/stats` and `/profile` |
 | `/_not-found` | (auto)       | 404 page |
 
 Navigation between pages is handled by `next/link` in the `Navbar` component. Tab state is URL-based (not in React state).
