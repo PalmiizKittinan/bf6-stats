@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useCSSFramework } from "./CSSFrameworkProvider";
-import { usePlayerStore } from "@/store/usePlayerStore";
+import { formatSyncedAt, readSnapshot, usePlayerStore } from "@/store/usePlayerStore";
 import {
   loadTrackerUrls,
   normalizeTrackerUrl,
@@ -26,6 +26,7 @@ export default function TrackerImport() {
   const { framework } = useCSSFramework();
   const tw = framework === "tailwind";
   const importTrackerStats = usePlayerStore((s) => s.importTrackerStats);
+  const restoreSnapshot = usePlayerStore((s) => s.restoreSnapshot);
 
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
@@ -104,6 +105,23 @@ export default function TrackerImport() {
       return;
     }
     importText(text);
+  };
+
+  // Last imported data is kept as the player's snapshot; a pin with a snapshot
+  // for the same profile id loads from it with no tab / paste needed
+  const cachedFor = (p: PinnedTrackerUrl) => {
+    if (!p.name) return null;
+    const snap = readSnapshot(p.name);
+    return snap?.stats && p.url.includes(`/${snap.stats.id}/`) ? snap : null;
+  };
+
+  const showCached = (p: PinnedTrackerUrl) => {
+    if (!p.name || !restoreSnapshot(p.name)) return;
+    const at = cachedFor(p)?.statsSyncedAt;
+    setMessage({
+      kind: "ok",
+      text: `Showing cached ${p.name}${at ? ` from ${formatSyncedAt(at)}` : ""}. Press 🔄 to import fresh data.`,
+    });
   };
 
   const togglePin = () => {
@@ -187,9 +205,24 @@ export default function TrackerImport() {
         <div className="flex flex-wrap gap-2 mt-3">
           {pins.map((p) => (
             <span key={p.url} className="inline-flex items-center gap-1">
-              <button className={cls.chip} onClick={() => openJsonTab(p.url)} title={p.url}>
+              <button
+                className={cls.chip}
+                onClick={() => (cachedFor(p) ? showCached(p) : openJsonTab(p.url))}
+                title={cachedFor(p) ? `Show cached data (${p.url})` : p.url}
+              >
                 📌 {p.name ?? urlLabel(p.url)}
+                {cachedFor(p) ? " 💾" : ""}
               </button>
+              {cachedFor(p) && (
+                <button
+                  className={cls.chip}
+                  onClick={() => openJsonTab(p.url)}
+                  aria-label={`Re-import ${p.name ?? p.url}`}
+                  title="Re-import (open the JSON tab again)"
+                >
+                  🔄
+                </button>
+              )}
               <button
                 className={cls.chip}
                 onClick={() => removePin(p.url)}
@@ -202,6 +235,25 @@ export default function TrackerImport() {
           ))}
         </div>
       )}
+
+      <div
+        className="mt-3 text-sm small p-2"
+        style={{
+          border: "1px solid var(--bf6-border)",
+          borderRadius: 10,
+          color: "var(--bf6-text-muted)",
+        }}
+        role="note"
+      >
+        ℹ️ ถ้าโดน rate limit หรือหน้า JSON ขึ้น captcha / error จาก tracker.gg ให้เปิดหน้าโปรไฟล์บนเว็บ tracker.gg
+        ก่อน{" "}
+        {normalized ? (
+          <a href={normalized} target="_blank" rel="noopener noreferrer" style={{ color: "var(--bf6-accent)" }}>
+            (เปิดหน้าโปรไฟล์)
+          </a>
+        ) : null}{" "}
+        แล้วกด captcha ให้ผ่าน จากนั้นค่อยกด Import อีกครั้ง
+      </div>
 
       {message && (
         <div className="mt-2 text-sm small" style={{ color: messageColor[message.kind] }} role="status">
