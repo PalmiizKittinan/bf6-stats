@@ -3,6 +3,7 @@
 
 ### Bug Fixes
 
+* give each Tracker.gg stat card its own emoji ([a752a6e](https://github.com/PalmiizKittinan/bf6-stats/commit/a752a6e1b08af8ee7abf0655e92df2057198c78a))
 * import tracker.gg stats with Paste & Import ([eaf1045](https://github.com/PalmiizKittinan/bf6-stats/commit/eaf104593ead7d1dbf672237cfb192996359c51c))
 * load pinned tracker.gg imports from cache and add rate limit hint ([06802c4](https://github.com/PalmiizKittinan/bf6-stats/commit/06802c48379c32ea4c11a4d9d44588295c8a3ece))
 * move tracker.gg import to /import-tracker tab with rank and profile data ([da2f234](https://github.com/PalmiizKittinan/bf6-stats/commit/da2f234f5493f6c234e47f15d406bd5bdf65ee8a))
@@ -12,6 +13,7 @@
 ### Features
 
 * separate tracker.gg import page showing all tracker data ([e82974b](https://github.com/PalmiizKittinan/bf6-stats/commit/e82974b92acea1e204225836206a38dbcaf1d953))
+* split /import-tracker into Normal and Tracker.gg sub tabs ([0c1a176](https://github.com/PalmiizKittinan/bf6-stats/commit/0c1a1763cd15bcde12a21e140b613985b3d98f39))
 
 ## [1.10.2](https://github.com/PalmiizKittinan/bf6-stats/compare/v1.10.1...v1.10.2) (2026-11-28)
 

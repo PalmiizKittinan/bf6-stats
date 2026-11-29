@@ -100,18 +100,19 @@ function playerRank(overview: TrackerSegment): BF6Stats["playerRank"] {
 // category (Game, Combat, Weapons, ...). Covers what BF6Stats has no field for
 export interface TrackerExtras {
   country?: string;
-  groups: { category: string; items: { label: string; value: string }[] }[];
+  // `key`: tracker.gg stat key (e.g. "kdRatio"); missing in caches saved by 1.11.0
+  groups: { category: string; items: { key?: string; label: string; value: string }[] }[];
 }
 
 export function trackerToExtras(json: unknown): TrackerExtras {
   const data = unwrap(json);
   const overview = data.segments.find((s) => s.type === "overview");
-  const byCategory = new Map<string, { label: string; value: string }[]>();
+  const byCategory = new Map<string, TrackerExtras["groups"][number]["items"]>();
   for (const [key, stat] of Object.entries(overview?.stats ?? {})) {
     if (!stat || stat.value === null || stat.value === undefined) continue;
     const category = stat.displayCategory ?? "Other";
     const list = byCategory.get(category) ?? [];
-    list.push({ label: stat.displayName ?? key, value: stat.displayValue ?? String(stat.value) });
+    list.push({ key, label: stat.displayName ?? key, value: stat.displayValue ?? String(stat.value) });
     byCategory.set(category, list);
   }
   return {
