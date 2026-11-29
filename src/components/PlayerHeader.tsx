@@ -52,6 +52,11 @@ export default function PlayerHeader({ stats }: PlayerHeaderProps) {
               <span className="text-light">
                 Time Played: <span className="fw-semibold">{stats.timePlayed}</span>
               </span>
+              {stats.playerRank && (
+                <span className="text-light">
+                  Rank: <span className="fw-semibold">Level {stats.playerRank.level}{stats.playerRank.name ? ` · ${stats.playerRank.name}` : ""}</span>
+                </span>
+              )}
               {xp && (
                 <span className="text-light">
                   Total XP: <span className="fw-semibold">{xp.total.toLocaleString()}</span>

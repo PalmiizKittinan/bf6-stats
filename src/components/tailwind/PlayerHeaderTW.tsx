@@ -57,6 +57,7 @@ export default function PlayerHeaderTW({ stats }: PlayerHeaderProps) {
             <span className="tw-pill capitalize">🌐 {stats.platform}</span>
             {bestClass && <span className="tw-pill">🎖️ Best Class: <b style={{ color: "var(--bf6-text-strong)" }}>{bestClass.className}</b></span>}
             <span className="tw-pill">⏱️ {stats.timePlayed}</span>
+            {stats.playerRank && <span className="tw-pill">🏅 Lv <b style={{ color: "var(--bf6-text-strong)" }}>{stats.playerRank.level}</b>{stats.playerRank.name ? ` · ${stats.playerRank.name}` : ""}</span>}
             {xp && <span className="tw-pill">✨ XP <b style={{ color: "var(--bf6-text-strong)" }}>{xp.total.toLocaleString()}</b></span>}
           </div>
         </div>

@@ -142,6 +142,8 @@ export interface BF6Stats {
     performance: number;
     accolades: number;
   }[];
+  // Career level and rank name (tracker.gg import only)
+  playerRank?: { level: number; name: string; image: string };
   bestClass: string;
   hasResults: boolean;
   platform: string;
